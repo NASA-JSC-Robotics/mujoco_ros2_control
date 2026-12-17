@@ -33,6 +33,9 @@
   <depend>libglfw3-dev</depend>
   <depend>opengl</depend>
 
+  <!-- Invoked as a subprocess by VideoRecorderPlugin, not linked against. -->
+  <exec_depend>ffmpeg</exec_depend>
+
   <test_depend>ament_index_cpp</test_depend>
   <test_depend>mujoco_3d_lidar</test_depend>
   <test_depend>ament_cmake_gtest</test_depend>

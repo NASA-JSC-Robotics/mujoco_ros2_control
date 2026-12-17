@@ -17,6 +17,16 @@
       which are published on the desired topics.
     </description>
   </class>
+  <class name="mujoco_ros2_control_plugins/VideoRecorderPlugin"
+         type="mujoco_ros2_control_plugins::VideoRecorderPlugin"
+         base_class_type="mujoco_ros2_control_plugins::MuJoCoROS2ControlPluginBase">
+    <description>
+      Records one MuJoCo camera to an MP4 file via an ffmpeg subprocess. Frames are captured on
+      a dedicated rendering thread at a fixed simulated-time rate (camera_name/fps/output_path
+      parameters) and streamed to ffmpeg as they're rendered; the file is finalized when the
+      plugin is cleaned up.
+    </description>
+  </class>
   <class name="mujoco_ros2_control_plugins/ExternalWrenchPlugin"
          type="mujoco_ros2_control_plugins::ExternalWrenchPlugin"
          base_class_type="mujoco_ros2_control_plugins::MuJoCoROS2ControlPluginBase">

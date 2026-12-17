@@ -18,6 +18,7 @@
  */
 
 #include "camera_plugin.hpp"
+#include "glfw_lock.hpp"
 
 namespace mujoco_ros2_control_plugins
 {
@@ -51,14 +52,18 @@ bool CameraPlugin::init(rclcpp::Node::SharedPtr node, const mjModel* model, mjDa
 
   // Start the rendering thread process
   // Try GLFW first, fall back to EGL for headless environments
-  if (glfw_init_fn())
+  // glfwInit() is documented main-thread-only; lock so it can't race another plugin's GLFW calls.
   {
-    use_egl_ = false;
-  }
-  else
-  {
-    RCLCPP_WARN(node_->get_logger(), "Failed to initialize GLFW. Attempting EGL for headless rendering.");
-    use_egl_ = true;
+    std::lock_guard<std::mutex> glfw_lock(glfw_mutex());
+    if (glfw_init_fn())
+    {
+      use_egl_ = false;
+    }
+    else
+    {
+      RCLCPP_WARN(node_->get_logger(), "Failed to initialize GLFW. Attempting EGL for headless rendering.");
+      use_egl_ = true;
+    }
   }
   rendering_thread_ = std::thread(&CameraPlugin::update_loop, this);
   return true;
@@ -449,9 +454,15 @@ void CameraPlugin::update_loop()
   }
   else
   {
-    // Use GLFW for offscreen context (display available)
-    glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-    window = glfwCreateWindow(1, 1, "", NULL, NULL);
+    // Use GLFW for offscreen context (display available).
+    // glfwWindowHint/glfwCreateWindow are documented main-thread-only; on Linux the X11 backend
+    // races on a single global error-handler slot if two threads call them concurrently, so this
+    // must be locked against every other plugin's GLFW window creation/destruction.
+    {
+      std::lock_guard<std::mutex> glfw_lock(glfw_mutex());
+      glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
+      window = glfwCreateWindow(1, 1, "", NULL, NULL);
+    }
     if (!window)
     {
       RCLCPP_ERROR(node_->get_logger(), "Failed to create GLFW window. Disabling camera publishing.");
@@ -536,6 +547,7 @@ void CameraPlugin::update_loop()
   }
   else if (window)
   {
+    std::lock_guard<std::mutex> glfw_lock(glfw_mutex());
     glfwDestroyWindow(window);
   }
 }
